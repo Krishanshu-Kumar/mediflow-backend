@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import List, Optional
 from uuid import UUID
 
@@ -66,6 +66,17 @@ def _ensure_valid_status(db: Session, status_code: int) -> None:
         )
 
 
+def _ensure_valid_dates(
+    pre_bid_meeting_at: Optional[datetime], deadline: Optional[datetime]
+) -> None:
+    """Both dates are optional; when both are set the deadline must come later."""
+    if pre_bid_meeting_at is not None and deadline is not None and deadline <= pre_bid_meeting_at:
+        raise HTTPException(
+            status_code=status_codes.HTTP_400_BAD_REQUEST,
+            detail=messages.TENDER_INVALID_DATES,
+        )
+
+
 @router.post("/", response_model=TenderResponse, status_code=status_codes.HTTP_201_CREATED)
 def create_tender(
     tender_in: TenderCreate,
@@ -77,6 +88,7 @@ def create_tender(
     covers today's date, and the reference number is generated.
     """
     _ensure_usable_tenant(db, tender_in.tenant_id)
+    _ensure_valid_dates(tender_in.pre_bid_meeting_at, tender_in.deadline)
     financial_year = financial_years_crud.get_financial_year_for_date(db, date.today())
     if not financial_year:
         raise HTTPException(
@@ -127,6 +139,12 @@ def update_tender(
     tender = _get_tender_or_404(db, tender_id)
     if tender_update.status_code is not None:
         _ensure_valid_status(db, tender_update.status_code)
+    # A partial update may send only one date (or null to clear it); check the result
+    sent = tender_update.model_fields_set
+    _ensure_valid_dates(
+        tender_update.pre_bid_meeting_at if "pre_bid_meeting_at" in sent else tender.pre_bid_meeting_at,
+        tender_update.deadline if "deadline" in sent else tender.deadline,
+    )
     return tender_crud.update_tender(db, tender, tender_update, updated_by=current_user.id)
 
 
