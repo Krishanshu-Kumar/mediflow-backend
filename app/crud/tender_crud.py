@@ -40,6 +40,8 @@ def create_tender(
     tender_in: TenderCreate,
     financial_year: FinancialYear,
     created_by: Optional[UUID] = None,
+    pdf_file: Optional[bytes] = None,
+    pdf_filename: Optional[str] = None,
 ) -> Tender:
     data = schema_to_dict(tender_in)
 
@@ -49,6 +51,8 @@ def create_tender(
             financial_year_id=financial_year.id,
             reference_no=_next_reference_no(db, tender_in.tenant_id, financial_year),
             created_by=created_by,
+            pdf_file=pdf_file,
+            pdf_filename=pdf_filename,
         )
         db.add(tender)
         try:
@@ -84,8 +88,13 @@ def update_tender(
     tender: Tender,
     tender_update: TenderUpdate,
     updated_by: Optional[UUID] = None,
+    pdf_file: Optional[bytes] = None,
+    pdf_filename: Optional[str] = None,
 ) -> Tender:
     apply_updates(tender, schema_to_dict(tender_update, exclude_unset=True))
+    if pdf_file is not None:
+        tender.pdf_file = pdf_file
+        tender.pdf_filename = pdf_filename
     tender.updated_by = updated_by
     return commit_refresh(db, tender)
 
@@ -97,5 +106,18 @@ def set_tender_active_status(
     updated_by: Optional[UUID] = None,
 ) -> Tender:
     tender.is_active = is_active
+    tender.updated_by = updated_by
+    return commit_refresh(db, tender)
+
+
+def set_tender_pdf(
+    db: Session,
+    tender: Tender,
+    content: bytes,
+    filename: str,
+    updated_by: Optional[UUID] = None,
+) -> Tender:
+    tender.pdf_file = content
+    tender.pdf_filename = filename
     tender.updated_by = updated_by
     return commit_refresh(db, tender)
