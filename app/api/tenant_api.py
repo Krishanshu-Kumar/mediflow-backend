@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 from uuid import UUID
 from typing import List
@@ -11,6 +11,8 @@ from app.crud import tenant_crud
 from app.crud.Settings import master_codes as master_codes_crud
 from app.models.Settings.master_codes import MasterCodeCategory
 from app.schemas.Users.tenant_schema import TenantCreate, TenantUpdate, TenantResponse
+
+MAX_PDF_BYTES = 10 * 1024 * 1024
 
 # All routes in this router require Super Admin privileges.
 router = APIRouter(
@@ -124,3 +126,55 @@ def set_tenant_status(
             detail=messages.TENANT_NOT_FOUND,
         )
     return tenant
+
+
+@router.put("/{tenant_id}/pdf", response_model=TenantResponse)
+async def upload_tenant_pdf(
+    tenant_id: UUID,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    """Attach (or replace) the tenant's PDF. Max 10 MB. The system tenant cannot be modified."""
+    _ensure_not_system_tenant(tenant_id)
+    content = await file.read(MAX_PDF_BYTES + 1)
+    if len(content) > MAX_PDF_BYTES:
+        raise HTTPException(
+            status_code=status_codes.HTTP_400_BAD_REQUEST,
+            detail=messages.PDF_TOO_LARGE,
+        )
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(
+            status_code=status_codes.HTTP_400_BAD_REQUEST,
+            detail=messages.INVALID_PDF_FILE,
+        )
+    tenant = tenant_crud.set_tenant_pdf(db, tenant_id, content, file.filename or "document.pdf")
+    if not tenant:
+        raise HTTPException(
+            status_code=status_codes.HTTP_404_NOT_FOUND,
+            detail=messages.TENANT_NOT_FOUND,
+        )
+    return tenant
+
+
+@router.get("/{tenant_id}/pdf")
+def download_tenant_pdf(
+    tenant_id: UUID,
+    db: Session = Depends(get_db),
+):
+    tenant = tenant_crud.get_tenant_by_id(db, tenant_id)
+    if not tenant:
+        raise HTTPException(
+            status_code=status_codes.HTTP_404_NOT_FOUND,
+            detail=messages.TENANT_NOT_FOUND,
+        )
+    if tenant.pdf_file is None:
+        raise HTTPException(
+            status_code=status_codes.HTTP_404_NOT_FOUND,
+            detail=messages.TENANT_PDF_NOT_FOUND,
+        )
+    filename = (tenant.pdf_filename or "document.pdf").replace('"', "")
+    return Response(
+        content=tenant.pdf_file,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )

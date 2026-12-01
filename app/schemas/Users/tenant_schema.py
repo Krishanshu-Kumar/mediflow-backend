@@ -38,5 +38,6 @@ class TenantResponse(BaseModel):
     plan_code: int
     plan: MasterCodeResponse
     is_active: bool
+    pdf_filename: Optional[str] = None
     created_at: datetime
     updated_at: datetime
