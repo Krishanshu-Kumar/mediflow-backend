@@ -9,13 +9,14 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
 
 from app.core.database import Base
 from app.models.base_model import AuditMixin
@@ -72,6 +73,11 @@ class Tender(Base, AuditMixin):
     # Both optional and informational for now
     pre_bid_meeting_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     deadline: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+    # Optional PDF document. Deferred so list/detail queries don't load the
+    # bytes; filename is non-null when a PDF is attached.
+    pdf_file: Mapped[Optional[bytes]] = deferred(mapped_column(LargeBinary, nullable=True))
+    pdf_filename: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
 

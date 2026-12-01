@@ -44,4 +44,5 @@ class TenderResponse(BaseModel):
     status: MasterCodeResponse
     pre_bid_meeting_at: Optional[AwareDatetime] = None
     deadline: Optional[AwareDatetime] = None
+    pdf_filename: Optional[str] = None
     is_active: bool

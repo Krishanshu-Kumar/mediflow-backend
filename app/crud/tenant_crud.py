@@ -48,12 +48,3 @@ def set_tenant_active_status(
     is_active: bool,
 ) -> Optional[Tenant]:
     return update_fields(db, Tenant, tenant_id, is_active=is_active)
-
-
-def set_tenant_pdf(
-    db: Session,
-    tenant_id: UUID,
-    content: bytes,
-    filename: str,
-) -> Optional[Tenant]:
-    return update_fields(db, Tenant, tenant_id, pdf_file=content, pdf_filename=filename)

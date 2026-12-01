@@ -1,10 +1,8 @@
 import uuid
 
-from typing import Optional
-
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, LargeBinary, String, text
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, String, text
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 from app.models.base_model import AuditMixin
@@ -34,11 +32,6 @@ class Tenant(Base, AuditMixin):
     )
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
-
-    # Optional PDF document (e.g. contract). Deferred so list/detail queries
-    # don't load the bytes; filename is non-null when a PDF is attached.
-    pdf_file: Mapped[Optional[bytes]] = deferred(mapped_column(LargeBinary, nullable=True))
-    pdf_filename: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
     plan: Mapped[MasterCode] = relationship(lazy="joined")
 
