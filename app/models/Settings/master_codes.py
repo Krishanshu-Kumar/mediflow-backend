@@ -16,6 +16,7 @@ class MasterCodeCategory(IntEnum):
     GENDER = 3000
     TENDER_STATUS = 4000
     TENDER_ITEM_TYPE = 5000
+    VENDOR_STATUS = 6000
 
 
 class MasterCode(Base):

@@ -21,6 +21,7 @@ from app.api import auth_api
 from app.api import user_api
 from app.api import tender_api
 from app.api import tender_item_api
+from app.api import vendor_api
 
 # ---------------------------------------------------------------------------
 # Logging setup
@@ -147,3 +148,4 @@ app.include_router(auth_api.router)
 app.include_router(user_api.router)
 app.include_router(tender_api.router)
 app.include_router(tender_item_api.router)
+app.include_router(vendor_api.router)
