@@ -10,5 +10,6 @@ from app.models.Users.permission_model import Permission
 from app.models.Users.role_permission_model import RolePermission
 from app.models.Tenders.tender_model import Tender
 from app.models.Tenders.tender_item_model import TenderItem
+from app.models.Vendors.vendor_model import Vendor
 
-__all__ = ["MasterCode", "FinancialYear","Tenant", "Role", "AuthUser", "Permission", "RolePermission", "Tender", "TenderItem"]
+__all__ = ["MasterCode", "FinancialYear","Tenant", "Role", "AuthUser", "Permission", "RolePermission", "Tender", "TenderItem", "Vendor"]

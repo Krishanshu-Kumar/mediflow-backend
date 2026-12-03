@@ -17,6 +17,9 @@ UNIQUE_CONSTRAINT_MESSAGES = {
     "uq_tb_gl_financial_years_label": messages.FINANCIAL_YEAR_LABEL_EXISTS,
     "uq_tb_tn_tenders_tenant_id_reference_no": messages.TENDER_REFERENCE_EXISTS,
     "uq_tb_tn_tender_items_tender_id_item_no": messages.TENDER_ITEM_NUMBER_EXISTS,
+    "uq_tb_vn_vendors_vendor_code": messages.VENDOR_CODE_EXISTS,
+    "uq_tb_vn_vendors_email": messages.VENDOR_EMAIL_EXISTS,
+    "uq_tb_vn_vendors_country_tax_id": messages.VENDOR_TAX_ID_EXISTS,
 }
 
 
