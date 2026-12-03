@@ -35,3 +35,4 @@ OWN_ROLE_PROTECTED = "You cannot deactivate or change the permissions of your ow
 TENDER_PDF_NOT_FOUND = "This tender has no PDF attached"
 INVALID_PDF_FILE = "File must be a valid PDF with a .pdf extension"
 PDF_SIZE_INVALID = "PDF must be 5 MB or smaller"
+UNSAFE_PDF_FILE = "PDF contains scripts, actions or embedded files, which are not allowed"

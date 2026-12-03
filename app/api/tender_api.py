@@ -5,12 +5,14 @@ from typing import List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
 from app.core import messages, status_codes
 from app.core.database import get_db
 from app.core.dependencies import get_current_super_admin
+from app.core.pdf_validation import MalformedPdfError, UnsafePdfError, check_pdf
 from app.crud import tender_crud, tenant_crud
 from app.crud.Settings import financial_years as financial_years_crud
 from app.crud.Settings import master_codes as master_codes_crud
@@ -66,6 +68,19 @@ async def _read_valid_pdf(file: UploadFile) -> tuple[bytes, str]:
             detail=messages.PDF_SIZE_INVALID,
         )
     if not content.startswith(b"%PDF-") or b"%%EOF" not in content[-1024:]:
+        raise HTTPException(
+            status_code=status_codes.HTTP_400_BAD_REQUEST,
+            detail=messages.INVALID_PDF_FILE,
+        )
+    try:
+        # Parsing is CPU-bound; keep it off the event loop
+        await run_in_threadpool(check_pdf, content)
+    except UnsafePdfError:
+        raise HTTPException(
+            status_code=status_codes.HTTP_400_BAD_REQUEST,
+            detail=messages.UNSAFE_PDF_FILE,
+        )
+    except MalformedPdfError:
         raise HTTPException(
             status_code=status_codes.HTTP_400_BAD_REQUEST,
             detail=messages.INVALID_PDF_FILE,
@@ -206,6 +221,32 @@ def get_tender(
     db: Session = Depends(get_db),
 ):
     return _get_tender_or_404(db, tender_id)
+
+
+@router.get(
+    "/{tender_id}/pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def open_tender_pdf(
+    tender_id: UUID,
+    db: Session = Depends(get_db),
+):
+    """Return the tender's PDF so the browser displays it."""
+    tender = _get_tender_or_404(db, tender_id)
+    if not tender.pdf_filename:
+        raise HTTPException(
+            status_code=status_codes.HTTP_404_NOT_FOUND,
+            detail=messages.TENDER_PDF_NOT_FOUND,
+        )
+    return Response(
+        content=tender.pdf_file,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{tender.pdf_filename}"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.put("/{tender_id}", response_model=TenderResponse)
