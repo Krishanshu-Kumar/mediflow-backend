@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.crud.base import apply_updates, commit_refresh, get_by_id, schema_to_dict
 from app.models.Vendors.vendor_model import Vendor
+from app.models.Vendors.vendor_user_model import VendorUser
 from app.schemas.Vendors.vendor_schema import VendorCreate, VendorUpdate
 
 CODE_UNIQUE_CONSTRAINT = "uq_tb_vn_vendors_vendor_code"
@@ -27,13 +28,19 @@ def _is_code_conflict(exc: IntegrityError) -> bool:
 
 
 def create_vendor(
-    db: Session, vendor_in: VendorCreate, created_by: Optional[UUID] = None
+    db: Session,
+    vendor_in: VendorCreate,
+    created_by: Optional[UUID] = None,
+    hashed_password: Optional[str] = None,
 ) -> Vendor:
+    """With `hashed_password`, the vendor's login is saved in the same transaction."""
     data = schema_to_dict(vendor_in)
 
     for attempt in range(1, MAX_CODE_ATTEMPTS + 1):
         vendor = Vendor(**data, vendor_code=_next_vendor_code(db), created_by=created_by)
         db.add(vendor)
+        if hashed_password:
+            db.add(VendorUser(vendor=vendor, hashed_password=hashed_password))
         try:
             return commit_refresh(db, vendor)
         except IntegrityError as exc:

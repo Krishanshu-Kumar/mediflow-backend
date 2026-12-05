@@ -11,8 +11,10 @@ from app.core.config import settings
 from app.core.constants import SUPER_ADMIN_ROLE_ID, SYSTEM_TENANT_ID
 from app.core.database import get_db
 from app.core import status_codes, messages
-from app.crud import auth_users_crud, permission_crud, tenant_crud
+from app.core.security import VENDOR_TOKEN_AUDIENCE
+from app.crud import auth_users_crud, permission_crud, tenant_crud, vendor_user_crud
 from app.models.Users.auth_users_model import AuthUser
+from app.models.Vendors.vendor_user_model import VendorUser
 from app.schemas.Users.auth_users_schema import TokenPayload
 
 
@@ -127,3 +129,39 @@ def require_permission(code: str):
         return current_user
 
     return checker
+
+
+def get_current_vendor_user(
+    db: Session = Depends(get_db),
+    credentials: HTTPAuthorizationCredentials = Depends(reusable_oauth2),
+) -> VendorUser:
+    """
+    Validate a vendor token. The vendor is re-checked on every request, so
+    deactivating it cuts off access immediately.
+    """
+    invalid_token = HTTPException(
+        status_code=status_codes.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+    )
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            settings.SECRET_KEY,
+            algorithms=[settings.ALGORITHM],
+            audience=VENDOR_TOKEN_AUDIENCE,
+            # Without this, a token with no audience (a staff token) would pass
+            options={"require_aud": True},
+        )
+        vendor_user_id = UUID(str(payload.get("sub")))
+    except (JWTError, ValueError):
+        raise invalid_token
+
+    vendor_user = vendor_user_crud.get_vendor_user_by_id(db, vendor_user_id)
+    if not vendor_user:
+        raise invalid_token
+    if not vendor_user.vendor.is_active:
+        raise HTTPException(
+            status_code=status_codes.HTTP_403_FORBIDDEN,
+            detail=messages.INACTIVE_VENDOR,
+        )
+    return vendor_user
