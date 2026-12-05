@@ -5,6 +5,10 @@ from jose import jwt
 
 from app.core.config import settings
 
+# Marks vendor tokens. Staff tokens carry no audience, and decoding a token that
+# has one without asking for it fails, so neither kind works as the other.
+VENDOR_TOKEN_AUDIENCE = "vendor"
+
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
@@ -36,6 +40,7 @@ def get_password_hash(password: str) -> str:
 def create_access_token(
     subject: Union[str, Any],
     expires_delta: Union[timedelta, None] = None,
+    audience: Union[str, None] = None,
 ) -> str:
     """
     Generate a JSON Web Token (JWT) for user authentication.
@@ -51,6 +56,8 @@ def create_access_token(
         "exp": expire,
         "sub": str(subject),
     }
+    if audience:
+        to_encode["aud"] = audience
 
     encoded_jwt = jwt.encode(
         to_encode,
